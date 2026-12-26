@@ -21,3 +21,6 @@ Thumbs.db
 env/
 venv/
 ENV/
+
+# Model training outputs
+*.pkl

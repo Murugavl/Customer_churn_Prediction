@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer Churn Prediction</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+  <main class="mx-auto max-w-6xl px-4 py-10">
+    <header class="mb-8">
+      <p class="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-cyan-400">Retention intelligence</p>
+      <h1 class="text-3xl font-bold md:text-4xl">Customer churn prediction</h1>
+      <p class="mt-3 max-w-2xl text-slate-400">Enter customer usage details to estimate the likelihood of churn.</p>
+    </header>
+
+    <section class="grid gap-6 lg:grid-cols-[1.55fr_0.45fr]">
+      <form id="prediction-form" class="rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
+        <div class="grid gap-5 md:grid-cols-2">
+          <label class="field">
+            <span>Account length (days)</span>
+            <input name="Account Length" type="number" min="0" required value="{{ defaults['Account Length'] }}">
+          </label>
+          <label class="field">
+            <span>Voicemail messages</span>
+            <input name="VMail Message" type="number" min="0" required value="{{ defaults['VMail Message'] }}">
+          </label>
+          <label class="field">
+            <span>International plan</span>
+            <select name="Int'l Plan">
+              <option value="0">No</option>
+              <option value="1">Yes</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Voicemail plan</span>
+            <select name="VMail Plan">
+              <option value="0">No</option>
+              <option value="1">Yes</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Day minutes</span>
+            <input name="Day Mins" type="number" min="0" step="0.1" required value="{{ defaults['Day Mins'] }}">
+          </label>
+          <label class="field">
+            <span>Evening minutes</span>
+            <input name="Eve Mins" type="number" min="0" step="0.1" required value="{{ defaults['Eve Mins'] }}">
+          </label>
+          <label class="field">
+            <span>Night minutes</span>
+            <input name="Night Mins" type="number" min="0" step="0.1" required value="{{ defaults['Night Mins'] }}">
+          </label>
+          <label class="field">
+            <span>International minutes</span>
+            <input name="Intl Mins" type="number" min="0" step="0.1" required value="{{ defaults['Intl Mins'] }}">
+          </label>
+          <label class="field">
+            <span>International calls</span>
+            <input name="Intl Calls" type="number" min="0" required value="{{ defaults['Intl Calls'] }}">
+          </label>
+          <label class="field">
+            <span>International charge ($)</span>
+            <input name="Intl Charge" type="number" min="0" step="0.01" required value="{{ defaults['Intl Charge'] }}">
+          </label>
+          <label class="field md:col-span-2">
+            <span>Customer service calls</span>
+            <input name="CustServ Calls" type="number" min="0" required value="{{ defaults['CustServ Calls'] }}">
+          </label>
+        </div>
+        <button type="submit" class="mt-6 w-full rounded-xl bg-cyan-500 px-5 py-3 font-bold text-slate-950 transition hover:bg-cyan-400">
+          Predict churn
+        </button>
+      </form>
+
+      <aside id="result-card" class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <p class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">Prediction</p>
+        <div id="result-content" class="mt-6">
+          <p class="text-slate-400">Submit the customer details to see an estimate.</p>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const form = document.querySelector("#prediction-form");
+    const resultContent = document.querySelector("#result-content");
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      resultContent.innerHTML = '<p class="text-slate-400">Analyzing customer profile...</p>';
+
+      const response = await fetch("/api/predict", {
+        method: "POST",
+        body: new URLSearchParams(new FormData(form)),
+        headers: {"Accept": "application/json"}
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        resultContent.innerHTML = `<p class="text-red-400">${result.error}</p>`;
+        return;
+      }
+
+      const churnPercent = (result.churn_probability * 100).toFixed(1);
+      const stayPercent = (result.stay_probability * 100).toFixed(1);
+      const isChurn = result.prediction === 1;
+      resultContent.innerHTML = `
+        <p class="${isChurn ? "text-red-400" : "text-emerald-400"} text-2xl font-bold">${result.label}</p>
+        <div class="mt-5">
+          <div class="mb-2 flex justify-between text-sm"><span>Churn</span><strong>${churnPercent}%</strong></div>
+          <div class="h-3 overflow-hidden rounded-full bg-slate-800"><div class="h-full ${isChurn ? "bg-red-500" : "bg-cyan-500"}" style="width:${churnPercent}%"></div></div>
+        </div>
+        <div class="mt-5 text-sm text-slate-400">Stay probability: <strong class="text-slate-200">${stayPercent}%</strong></div>
+      `;
+    });
+  </script>
+</body>
+</html>

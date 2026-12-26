@@ -1,70 +1,94 @@
-import streamlit as st
+from pathlib import Path
+
+import joblib
 import pandas as pd
-import numpy as np
-import pickle
+from flask import Flask, jsonify, render_template, request
 
-# Load the trained model
-with open("churn_model.pkl", "rb") as model_file:
-    model = pickle.load(model_file)
 
-# Mapping categorical values
-def preprocess_input():
-    contract_mapping = {"Yes": 1, "No": 0}
-    payment_mapping = {"Yes": 1, "No": 0}
-    internet_service_mapping = {"Yes": 1, "No": 0}
+BASE_DIR = Path(__file__).resolve().parent
+MODEL_PATH = BASE_DIR / "churn_model.joblib"
 
-    # Get input data from Streamlit UI
-    input_data = np.array([
-        age, 
-        tenure, 
-        monthly_charges, 
-        total_charges,
-        contract_mapping[contract_one_year],
-        contract_mapping[contract_two_year],
-        payment_mapping[credit_card_payment],
-        payment_mapping[electronic_check_payment],
-        payment_mapping[mailed_check_payment],
-        internet_service_mapping[internet_service_fiber_optic],
-        internet_service_mapping[internet_service_no]
-    ]).reshape(1, -1)
+app = Flask(
+    __name__,
+    template_folder=str(BASE_DIR / "templates"),
+    static_folder=str(BASE_DIR / "static"),
+)
 
-    return input_data
 
-# Streamlit UI
-st.set_page_config(page_title="📊 Customer Churn Prediction", page_icon=":guardsman:", layout="wide")
-st.title("📊 Customer Churn Prediction App")
-st.markdown("🔍 **Enter customer details to predict churn probability**")
+def load_model():
+    if not MODEL_PATH.exists():
+        raise RuntimeError(
+            f"Model artifact not found at {MODEL_PATH}. Run python train_model.py first."
+        )
+    return joblib.load(MODEL_PATH)
 
-# Create two columns
-col1, col2 = st.columns(2)
 
-with col1:
-    
-    age = st.slider("🧑 Age", 18, 100, 30)
-    tenure = st.slider("📆 Tenure (Months)", 0, 72, 12)
-    monthly_charges = st.number_input("💰 Monthly Charges ($)", 0.0, 500.0, 50.0)
-    total_charges = st.number_input("💳 Total Charges ($)", 0.0, 10000.0, 500.0)
-    contract_one_year = st.selectbox("📜 One Year Contract", ["Yes", "No"])
+MODEL_ARTIFACT = load_model()
+MODEL = MODEL_ARTIFACT["pipeline"]
+FEATURE_NAMES = MODEL_ARTIFACT["feature_names"]
+DECISION_THRESHOLD = float(MODEL_ARTIFACT["decision_threshold"])
 
-with col2:
-    
-    contract_two_year = st.selectbox("📜 Two Year Contract", ["Yes", "No"])
-    credit_card_payment = st.selectbox("💳 Credit Card Payment", ["Yes", "No"])
-    electronic_check_payment = st.selectbox("💳 Electronic Check Payment", ["Yes", "No"])
-    mailed_check_payment = st.selectbox("💳 Mailed Check Payment", ["Yes", "No"])
-    internet_service_fiber_optic = st.selectbox("🌐 Internet Service Fiber Optic", ["Yes", "No"])
-    internet_service_no = st.selectbox("🌐 Internet Service No", ["Yes", "No"])
+FIELD_DEFAULTS = {
+    "Account Length": 101,
+    "Int'l Plan": 0,
+    "VMail Plan": 0,
+    "VMail Message": 8,
+    "Day Mins": 179.8,
+    "Eve Mins": 201.0,
+    "Night Mins": 200.9,
+    "Intl Mins": 10.2,
+    "Intl Calls": 4,
+    "Intl Charge": 2.76,
+    "CustServ Calls": 1,
+}
 
-# Prediction button
-if st.button("🔮 Predict Churn"):
-    input_data = preprocess_input()
-    prediction = model.predict(input_data)[0]
-    probability = model.predict_proba(input_data)[0][1]
-    
-    if prediction == 1:
-        st.error(f"🚨 This customer is **likely to churn**! (Probability: {probability:.2f})")
-    else:
-        st.success(f"✅ This customer is **likely to stay**! (Probability: {1 - probability:.2f})")
 
-st.markdown("___")
-st.markdown("Made with ❤️ by MURUGAVEL V")
+def normalize_payload(payload):
+    normalized = {}
+    for name in FEATURE_NAMES:
+        if name not in payload:
+            raise ValueError(f"Missing required field: {name}")
+        value = payload[name]
+        if name in {"Int'l Plan", "VMail Plan"}:
+            normalized[name] = int(str(value).strip().lower() in {"1", "yes", "true"})
+        else:
+            normalized[name] = float(value)
+    return normalized
+
+
+@app.get("/")
+def index():
+    return render_template("index.html", defaults=FIELD_DEFAULTS)
+
+
+@app.get("/health")
+def health():
+    return jsonify({"status": "healthy", "model": MODEL_PATH.name})
+
+
+@app.post("/api/predict")
+def predict_api():
+    payload = request.get_json(silent=True)
+    if payload is None:
+        payload = request.form.to_dict()
+
+    try:
+        normalized = normalize_payload(payload)
+        frame = pd.DataFrame([normalized], columns=FEATURE_NAMES)
+        probability = float(MODEL.predict_proba(frame)[0][1])
+        predicted = int(probability >= DECISION_THRESHOLD)
+        return jsonify(
+            {
+                "prediction": predicted,
+                "label": "Likely to churn" if predicted else "Likely to stay",
+                "churn_probability": probability,
+                "stay_probability": 1.0 - probability,
+                "threshold": DECISION_THRESHOLD,
+            }
+        )
+    except (TypeError, ValueError) as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)

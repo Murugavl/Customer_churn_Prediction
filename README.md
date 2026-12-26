@@ -1,71 +1,107 @@
 # Customer Churn Prediction
 
-## 📌 Overview
-Customer churn prediction is a crucial task in business analytics, helping companies identify customers who are likely to leave and take preventive actions. This project utilizes **Machine Learning (ML)** techniques to analyze customer behavior and predict churn.
+A Flask web application that predicts customer churn from telecom account and usage features.
 
-## 🔍 Features
-- **Data Preprocessing:** Handles missing values, encodes categorical variables, and scales numerical data.
-- **Exploratory Data Analysis (EDA):** Visualizes key trends in customer churn.
-- **Machine Learning Models:** Implements multiple ML algorithms (Logistic Regression, Random Forest, SVM, etc.).
-- **Model Evaluation:** Uses accuracy, precision, recall, and F1-score to assess performance.
-- **Deployment:** Deploys the model using **Streamlit** for an interactive user interface.
+## Technology
 
-## 🛠️ Technologies Used
-- **Python** 
-- **Pandas, NumPy** (Data Manipulation)
-- **Matplotlib, Seaborn** (Visualization)
-- **Scikit-Learn** (Machine Learning)
-- **Streamlit** (Deployment)
+- Python 3.11
+- Flask
+- Gunicorn
+- scikit-learn
+- pandas and NumPy
+- HTML, CSS, and Tailwind CSS
+- Docker
 
-## 📂 Project Structure
-```
-Customer_churn_Prediction/
-│── dataset/               # Contains the dataset (CSV file)
-│── notebooks/             # Jupyter notebooks for EDA & training
-│── app.py                 # Streamlit app for prediction
-│── requirements.txt       # List of dependencies
-│── README.md              # Project Documentation
-```
+## Project structure
 
-## 📊 Dataset
-- The dataset includes customer information such as **demographics, account details, and usage patterns**.
-- The target variable is **Churn** (0: Not Churned, 1: Churned).
-
-## 🚀 Installation & Usage
-1. **Clone the Repository**
-   ```bash
-   git clone https://github.com/Murugavl/Customer_churn_Prediction.git
-   cd Customer_churn_Prediction
-   ```
-2. **Create a Virtual Environment** *(Optional but recommended)*
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # For macOS/Linux
-   venv\Scripts\activate     # For Windows
-   ```
-3. **Install Dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. **Run the Streamlit App**
-   ```bash
-   streamlit run app.py
-   ```
-
-## 📌 Model Training
-To train the model, run the Jupyter notebook available in the `notebooks/` folder:
-```bash
-jupyter notebook notebooks/Customer Churn Prediction.ipynb
+```text
+dataset/churn.csv       Source dataset
+templates/index.html    Tailwind CSS web interface
+static/styles.css       Supporting CSS
+app.py                  Flask application and prediction API
+train_model.py          Reproducible model training script
+churn_model.joblib      Trained scikit-learn pipeline
+Dockerfile              Production container definition
+.dockerignore           Docker build exclusions
+tests/test_app.py       Flask endpoint tests
 ```
 
-## 💡 Future Improvements
-- Enhance feature engineering for better model performance.
-- Implement deep learning models for improved accuracy.
-- Integrate customer segmentation for targeted retention strategies.
+## Local setup
 
-## 🤝 Contributing
-Contributions are welcome! If you’d like to improve the project, fork the repository and submit a pull request.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python train_model.py
+python -m flask --app app run --host 0.0.0.0 --port 5000
+```
 
-## 📜 License
-This project is licensed under the MIT License.
+Open `http://localhost:5000`.
 
+## Run on Windows
+
+Gunicorn does not support Windows. Use Waitress for native Windows runs:
+
+```powershell
+python -m flask --app app run --host 0.0.0.0 --port 5000
+```
+
+For a production-style local run:
+
+```powershell
+waitress-serve --listen=0.0.0.0:5000 app:app
+```
+
+Gunicorn is used only by the Linux Docker container.
+
+## Prediction API
+
+`POST /api/predict`
+
+```json
+{
+  "Account Length": 101,
+  "Int'l Plan": 0,
+  "VMail Plan": 0,
+  "VMail Message": 8,
+  "Day Mins": 179.8,
+  "Eve Mins": 201.0,
+  "Night Mins": 200.9,
+  "Intl Mins": 10.2,
+  "Intl Calls": 4,
+  "Intl Charge": 2.76,
+  "CustServ Calls": 1
+}
+```
+
+Use `1` or `yes` for a plan and `0` or `no` otherwise.
+
+## Docker
+
+Build the image:
+
+```powershell
+docker build -t customer-churn-prediction .
+```
+
+Run the container:
+
+```powershell
+docker run --rm -p 5000:5000 customer-churn-prediction
+```
+
+Open `http://localhost:5000`. The container exposes `GET /health` for health checks.
+
+## Tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+## Model
+
+The training script creates a Pipeline that standardizes the 11 numeric/encoded features and applies Logistic Regression with class balancing. The pipeline and feature contract are saved together in `churn_model.joblib`, preventing preprocessing from diverging between training and prediction.
+
+## Legacy notebook
+
+The notebook under `notebook/` is retained as an exploratory legacy artifact. The reproducible application model is created by `train_model.py` from `dataset/churn.csv`.
