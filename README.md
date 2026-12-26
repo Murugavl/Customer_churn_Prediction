@@ -1,107 +1,69 @@
 # Customer Churn Prediction
 
-A Flask web application that predicts customer churn from telecom account and usage features.
+This app estimates whether a phone customer may leave their service, based on their account and calling details. Enter the details in the web page to see a churn estimate and probability.
 
-## Technology
+The app runs locally on your computer. You can start it with Python or run it in Docker.
 
-- Python 3.11
-- Flask
-- Gunicorn
-- scikit-learn
-- pandas and NumPy
-- HTML, CSS, and Tailwind CSS
-- Docker
+## What you need
 
-## Project structure
+- **For local use:** Python 3.11
+- **For Docker:** Docker Desktop running on your computer
 
-```text
-dataset/churn.csv       Source dataset
-templates/index.html    Tailwind CSS web interface
-static/styles.css       Supporting CSS
-app.py                  Flask application and prediction API
-train_model.py          Reproducible model training script
-churn_model.joblib      Trained scikit-learn pipeline
-Dockerfile              Production container definition
-.dockerignore           Docker build exclusions
-tests/test_app.py       Flask endpoint tests
-```
+## Run it with Python on Windows
 
-## Local setup
+Open PowerShell in the project folder and run:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+```
+
+If PowerShell says the model file `churn_model.joblib` is missing, create it from the included sample data:
+
+```powershell
 python train_model.py
-python -m flask --app app run --host 0.0.0.0 --port 5000
 ```
 
-Open `http://localhost:5000`.
-
-## Run on Windows
-
-Gunicorn does not support Windows. Use Waitress for native Windows runs:
+Start the app:
 
 ```powershell
-python -m flask --app app run --host 0.0.0.0 --port 5000
+python -m waitress --listen=127.0.0.1:5000 app:app
 ```
 
-For a production-style local run:
+Open **http://localhost:5000** in your browser. Leave the PowerShell window open while you use the app. Press **Ctrl+C** in that window to stop it.
+
+## Use the app
+
+1. Enter the customer's account and calling details.
+2. Choose whether the customer has an international plan or voicemail plan.
+3. Select **Predict churn**.
+4. Read the result and estimated churn probability.
+
+The estimate is a prediction, not a guarantee of what a customer will do.
+
+## Run it in Docker
+
+Docker Desktop must be running. These commands assume the `customer-churn-prediction` image is already available on your computer:
 
 ```powershell
-waitress-serve --listen=0.0.0.0:5000 app:app
+docker image ls
+docker run --rm --name customer-churn-app -p 5000:5000 customer-churn-prediction
 ```
 
-Gunicorn is used only by the Linux Docker container.
+Keep the terminal open, then visit **http://localhost:5000** in your browser. Press **Ctrl+C** to stop the container.
 
-## Prediction API
-
-`POST /api/predict`
-
-```json
-{
-  "Account Length": 101,
-  "Int'l Plan": 0,
-  "VMail Plan": 0,
-  "VMail Message": 8,
-  "Day Mins": 179.8,
-  "Eve Mins": 201.0,
-  "Night Mins": 200.9,
-  "Intl Mins": 10.2,
-  "Intl Calls": 4,
-  "Intl Charge": 2.76,
-  "CustServ Calls": 1
-}
-```
-
-Use `1` or `yes` for a plan and `0` or `no` otherwise.
-
-## Docker
-
-Build the image:
+If port 5000 is already in use, map a different port on your computer, for example:
 
 ```powershell
-docker build -t customer-churn-prediction .
+docker run --rm --name customer-churn-app -p 5001:5000 customer-churn-prediction
 ```
 
-Run the container:
+Then open **http://localhost:5001**.
 
-```powershell
-docker run --rm -p 5000:5000 customer-churn-prediction
-```
+## Troubleshooting
 
-Open `http://localhost:5000`. The container exposes `GET /health` for health checks.
-
-## Tests
-
-```powershell
-python -m unittest discover -s tests -v
-```
-
-## Model
-
-The training script creates a Pipeline that standardizes the 11 numeric/encoded features and applies Logistic Regression with class balancing. The pipeline and feature contract are saved together in `churn_model.joblib`, preventing preprocessing from diverging between training and prediction.
-
-## Legacy notebook
-
-The notebook under `notebook/` is retained as an exploratory legacy artifact. The reproducible application model is created by `train_model.py` from `dataset/churn.csv`.
+- **The page does not open:** Make sure the app or container is still running, then use `http://localhost:5000` (or the alternate port you selected). Do not use `0.0.0.0` as the browser address.
+- **The model file is missing:** Activate the virtual environment, install the requirements, then run `python train_model.py`.
+- **Docker says the image cannot be found:** The image must already exist locally before you can run the Docker command.
+- **Some page styling is missing:** The Tailwind styles are loaded from the internet, so check your internet connection and refresh the page.
