@@ -6,7 +6,7 @@ The app runs locally on your computer. You can start it with Python or run it in
 
 ## What you need
 
-- **For local use:** Python 3.11
+- **For local use:** Python 3.12
 - **For Docker:** Docker Desktop running on your computer
 
 ## Run it with Python on Windows
